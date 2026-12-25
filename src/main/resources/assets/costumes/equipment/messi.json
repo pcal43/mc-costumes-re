@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:messi"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:messi"
+      }
+    ]
+  }
+}

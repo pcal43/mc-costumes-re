@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:stray"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:stray"
+      }
+    ]
+  }
+}

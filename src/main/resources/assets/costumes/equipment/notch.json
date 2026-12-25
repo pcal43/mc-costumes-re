@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:notch"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:notch"
+      }
+    ]
+  }
+}

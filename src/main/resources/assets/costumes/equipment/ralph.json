@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:ralph"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:ralph"
+      }
+    ]
+  }
+}

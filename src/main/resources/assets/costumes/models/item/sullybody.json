@@ -1,6 +1,6 @@
 {
-    "parent": "item/generated",
+    "parent": "minecraft:item/generated",
     "textures": {
-        "layer0": "items/sully_shirt"
+        "layer0": "costumes:item/sully_shirt"
     }
 }

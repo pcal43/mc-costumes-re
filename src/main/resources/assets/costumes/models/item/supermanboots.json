@@ -1,6 +1,6 @@
 {
-    "parent": "item/generated",
+    "parent": "minecraft:item/generated",
     "textures": {
-        "layer0": "items/superman_shoes"
+        "layer0": "costumes:item/superman_shoes"
     }
 }

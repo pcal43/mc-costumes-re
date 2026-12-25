@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:zookeeper"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:zookeeper"
+      }
+    ]
+  }
+}

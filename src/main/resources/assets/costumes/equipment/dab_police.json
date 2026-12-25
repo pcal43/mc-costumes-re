@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:dab_police"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:dab_police"
+      }
+    ]
+  }
+}

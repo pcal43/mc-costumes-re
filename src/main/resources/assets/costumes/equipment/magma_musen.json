@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "costumes:magma_musen"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "costumes:magma_musen"
+      }
+    ]
+  }
+}
