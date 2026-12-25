@@ -1,0 +1,42 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+}
+
+processResources {
+    def metadata = [
+        mod_version: project.version,
+        minecraft_version: project.minecraft_version,
+        fabric_loader_version: project.fabric_loader_version
+    ]
+    inputs.properties(metadata)
+    filesMatching('fabric.mod.json') {
+        expand(metadata)
+    }
+}
+
+loom {
+    runs {
+        client {
+            ideConfigGenerated(true)
+        }
+        server {
+            ideConfigGenerated(true)
+        }
+    }
+    mods {
+        costumes {
+            sourceSet sourceSets.main
+            sourceSet project(':common').sourceSets.main
+        }
+    }
+}

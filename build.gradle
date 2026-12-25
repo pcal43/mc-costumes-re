@@ -1,70 +1,63 @@
 plugins {
-    id 'java'
+    id 'base'
     id 'eclipse'
     id 'idea'
-    id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '7.0.42'
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
+    id 'net.neoforged.moddev' version '2.0.150' apply false
 }
 
 version = project.mod_version
 group = 'com.drgrass.costumes'
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+subprojects {
+    apply plugin: 'java'
+    apply plugin: 'eclipse'
+    apply plugin: 'idea'
 
-minecraft {
-    runs {
-        configureEach {
-            workingDir = layout.projectDirectory.dir('run')
-        }
+    version = rootProject.version
+    group = rootProject.group
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-        register('client')
-
-        register('server') {
-            args '--nogui'
-        }
-
-        register('data') {
-            workingDir = layout.projectDirectory.dir('run-data')
-            args '--mod', 'costumes', '--all', '--output', layout.projectDirectory.dir('src/generated/resources'),
-                '--existing', layout.projectDirectory.dir('src/main/resources')
-        }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
     }
 }
 
-repositories {
-    minecraft.mavenizer(it)
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-    mavenCentral()
-}
+configure([project(':fabric'), project(':neoforge')]) {
+    apply plugin: 'maven-publish'
 
-dependencies {
-    implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
-}
-
-jar {
-    manifest {
-        attributes(
-            'Specification-Title': 'costumes',
-            'Specification-Vendor': 'costumessareus',
-            'Specification-Version': '1',
-            'Implementation-Title': project.name,
-            'Implementation-Version': project.version,
-            'Implementation-Vendor': 'costumessareus'
-        )
+    base.archivesName = "${rootProject.name}-${project.name}"
+    def common = project(':common')
+    evaluationDependsOn(common.path)
+    dependencies {
+        implementation common
     }
-}
 
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifact jar
+    tasks.named('jar') {
+        from(common.sourceSets.main.output)
+        manifest {
+            attributes(
+                'Specification-Title': 'costumes',
+                'Specification-Vendor': 'costumessareus',
+                'Specification-Version': '1',
+                'Implementation-Title': rootProject.name,
+                'Implementation-Version': project.version,
+                'Implementation-Vendor': 'costumessareus'
+            )
         }
     }
-    repositories {
-        maven {
-            url = layout.projectDirectory.dir('mcmodsrepo')
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                artifact tasks.named('jar')
+                artifactId = base.archivesName.get()
+            }
+        }
+        repositories {
+            maven {
+                url = rootProject.layout.projectDirectory.dir('mcmodsrepo')
+            }
         }
     }
 }
@@ -78,7 +71,10 @@ def nextVersion = providers.provider {
     def nextPatch = (parts[3] as Integer) + 1
     "${parts[1]}.${parts[2]}.${nextPatch}${parts[4] ?: ''}-prerelease"
 }
-def releaseJar = layout.buildDirectory.file("libs/${project.name}-${releaseVersion}.jar")
+def loaderProjects = [project(':fabric'), project(':neoforge')]
+def releaseJars = loaderProjects.collect { loader ->
+    loader.layout.buildDirectory.file("libs/${project.name}-${loader.name}-${releaseVersion}.jar")
+}
 def githubRepository = 'pcal43/mc-costumes-re'
 
 def runCommand = { List<String> command ->
@@ -154,29 +150,32 @@ def commitReleaseVersion = tasks.register('commitReleaseVersion') {
 
 def buildReleaseJars = tasks.register('buildReleaseJars') {
     group = 'release'
-    description = 'Builds the standalone Forge JAR with the current version'
+    description = 'Builds the Fabric and NeoForge JARs with the current version'
     mustRunAfter commitReleaseVersion
 
     doLast {
-        def buildOutput = runCommand(['./gradlew', 'clean', 'build', '--console=plain'])
+        def buildOutput = runCommand(['./gradlew', 'clean', ':common:check', ':fabric:build', ':neoforge:build', '--console=plain'])
         logger.lifecycle(buildOutput)
     }
 }
 
 def publishGitHub = tasks.register('publishGitHub') {
     group = 'release'
-    description = 'Pushes the release commit and publishes the Forge JAR to GitHub'
+    description = 'Pushes the release commit and publishes both loader JARs to GitHub'
     dependsOn commitReleaseVersion, buildReleaseJars
 
     doLast {
-        def artifact = releaseJar.get().asFile
-        if (!artifact.isFile()) {
-            throw new GradleException("Release JAR missing at ${artifact}")
+        def artifacts = releaseJars.collect { it.get().asFile }
+        artifacts.each { artifact ->
+            if (!artifact.isFile()) {
+                throw new GradleException("Release JAR missing at ${artifact}")
+            }
         }
         def revision = runCommand(['git', 'rev-parse', 'HEAD'])
         runCommand(['git', 'push', 'origin', 'HEAD:refs/heads/main'])
-        logger.lifecycle(runCommand(['gh', 'release', 'create', releaseVersion, artifact.absolutePath,
-            '--repo', githubRepository, '--target', revision, '--title', releaseVersion, '--generate-notes']))
+        logger.lifecycle(runCommand(['gh', 'release', 'create', releaseVersion,
+            '--repo', githubRepository, '--target', revision, '--title', releaseVersion, '--generate-notes'] +
+            artifacts.collect { it.absolutePath }))
     }
 }
 
@@ -203,6 +202,6 @@ def commitVersionBump = tasks.register('commitVersionBump') {
 
 tasks.register('release') {
     group = 'release'
-    description = 'Publishes a GitHub release for Forge and prepares the next prerelease'
+    description = 'Publishes a GitHub release for both loaders and prepares the next prerelease'
     dependsOn commitVersionBump
 }

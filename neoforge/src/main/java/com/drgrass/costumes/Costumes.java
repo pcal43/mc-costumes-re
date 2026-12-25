@@ -1,6 +1,6 @@
 package com.drgrass.costumes;
 
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.common.Mod;
 
 @Mod("costumes")
 public class Costumes {

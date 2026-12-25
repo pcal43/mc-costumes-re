@@ -1,0 +1,35 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        costumes {
+            sourceSet sourceSets.main
+            sourceSet project(':common').sourceSets.main
+        }
+    }
+}
+
+processResources {
+    def metadata = [
+        mod_version: project.version,
+        minecraft_version: project.minecraft_version,
+        neoforge_version: project.neoforge_version
+    ]
+    inputs.properties(metadata)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(metadata)
+    }
+}

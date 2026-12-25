@@ -1,0 +1,13 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+}
+
+sourceSets.main.resources.srcDir 'src/generated/resources'

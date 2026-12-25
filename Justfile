@@ -4,10 +4,13 @@ clean:
     ./gradlew clean
 
 compile:
-    ./gradlew compileJava
+    ./gradlew :common:compileJava :fabric:compileJava :neoforge:compileJava
+
+compile-common:
+    ./gradlew :common:compileJava
 
 jar:
-    ./gradlew jar
+    ./gradlew :fabric:jar :neoforge:jar
 
 release-jars:
     ./gradlew buildReleaseJars
@@ -25,7 +28,7 @@ prs:
     {{ if os() == "macos" { "open" } else { "xdg-open" } }} https://github.com/{{github_repository}}/pulls
 
 deps:
-    ./gradlew -q dependencies --configuration runtimeClasspath
+    ./gradlew -q :fabric:dependencies :neoforge:dependencies --configuration runtimeClasspath
 
 clearCaches:
     ./gradlew --stop
@@ -34,8 +37,14 @@ clearCaches:
 chmod:
     chmod +x gradlew
 
-run-forge:
-    ./gradlew runClient
+run-fabric:
+    ./gradlew :fabric:runClient
 
-run-forge-server:
-    ./gradlew runServer
+run-fabric-server:
+    ./gradlew :fabric:runServer
+
+run-neoforge:
+    ./gradlew :neoforge:runClient
+
+run-neoforge-server:
+    ./gradlew :neoforge:runServer

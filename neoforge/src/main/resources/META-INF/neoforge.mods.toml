@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All rights reserved"
+
+[[mods]]
+modId = "costumes"
+version = "${mod_version}"
+displayName = "Costumes"
+description = "More 10 amazing armors"
+authors = "RedRoseWarrior1"
+logoFile = "logo.png"
+
+[[dependencies.costumes]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.costumes]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
