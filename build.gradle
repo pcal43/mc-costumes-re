@@ -1,11 +1,12 @@
 plugins {
     id 'java'
     id 'eclipse'
+    id 'idea'
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '7.0.42'
 }
 
-version = '2.1.0'
+version = project.mod_version
 group = 'com.drgrass.costumes'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -39,7 +40,7 @@ repositories {
 }
 
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:26.4.1-68.0.2')
+    implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
 }
 
 jar {
@@ -66,4 +67,142 @@ publishing {
             url = layout.projectDirectory.dir('mcmodsrepo')
         }
     }
+}
+
+// Release tasks use a separate build so the JAR picks up the stamped version.
+def releaseProperties = layout.projectDirectory.file('gradle.properties').asFile
+def releaseVersion = project.version.toString().replaceFirst(/-prerelease$/, '')
+def releaseVersionPattern = /^(\d+)\.(\d+)\.(\d+)(\+[0-9A-Za-z.-]+)?$/
+def nextVersion = providers.provider {
+    def parts = (releaseVersion =~ releaseVersionPattern)[0]
+    def nextPatch = (parts[3] as Integer) + 1
+    "${parts[1]}.${parts[2]}.${nextPatch}${parts[4] ?: ''}-prerelease"
+}
+def releaseJar = layout.buildDirectory.file("libs/${project.name}-${releaseVersion}.jar")
+def githubRepository = 'pcal43/mc-costumes-re'
+
+def runCommand = { List<String> command ->
+    def process = command.execute(null, rootDir)
+    def output = new StringBuilder()
+    def errors = new StringBuilder()
+    process.waitForProcessOutput(output, errors)
+    if (process.exitValue() != 0) {
+        throw new GradleException("${command.join(' ')} failed:\n${output}${errors}")
+    }
+    if (errors) {
+        logger.lifecycle(errors.toString().trim())
+    }
+    output.toString().trim()
+}
+
+def stampVersion = { String newVersion ->
+    def original = releaseProperties.getText('UTF-8')
+    def versionLine = /(?m)^mod_version[ \t]*=[ \t]*[^\r\n]+/
+    if ((original =~ versionLine).count != 1) {
+        throw new GradleException('Expected one mod_version entry in gradle.properties')
+    }
+    def updated = original.replaceFirst(versionLine, "mod_version = ${newVersion}")
+    if (updated != original) {
+        releaseProperties.setText(updated, 'UTF-8')
+    }
+}
+
+def validateRelease = tasks.register('validateRelease') {
+    group = 'release'
+    description = 'Checks the release version, Git branch, worktree, and GitHub access'
+
+    doLast {
+        if (!(releaseVersion ==~ releaseVersionPattern)) {
+            throw new GradleException("Invalid release version ${releaseVersion}")
+        }
+        if (runCommand(['git', 'branch', '--show-current']) != 'main') {
+            throw new GradleException('Releases must be performed on main')
+        }
+        if (runCommand(['git', 'status', '--porcelain'])) {
+            throw new GradleException('The worktree must be clean before releasing')
+        }
+        runCommand(['gh', 'auth', 'status'])
+        def tag = "refs/tags/${releaseVersion}".toString()
+        if (runCommand(['git', 'tag', '--list', releaseVersion]) ||
+                runCommand(['git', 'ls-remote', '--tags', 'origin', tag])) {
+            throw new GradleException("Release tag ${releaseVersion} already exists")
+        }
+    }
+}
+
+def prepareReleaseVersion = tasks.register('prepareReleaseVersion') {
+    group = 'release'
+    description = 'Removes the prerelease suffix from mod_version'
+    dependsOn validateRelease
+
+    doLast {
+        stampVersion(releaseVersion)
+    }
+}
+
+def commitReleaseVersion = tasks.register('commitReleaseVersion') {
+    group = 'release'
+    description = 'Commits the release version when stamping changed it'
+    dependsOn prepareReleaseVersion
+
+    doLast {
+        if (runCommand(['git', 'status', '--porcelain', '--', 'gradle.properties'])) {
+            runCommand(['git', 'commit', '--only', '-m', "*** Release ${releaseVersion} ***".toString(), '--', 'gradle.properties'])
+        }
+    }
+}
+
+def buildReleaseJars = tasks.register('buildReleaseJars') {
+    group = 'release'
+    description = 'Builds the standalone Forge JAR with the current version'
+    mustRunAfter commitReleaseVersion
+
+    doLast {
+        def buildOutput = runCommand(['./gradlew', 'clean', 'build', '--console=plain'])
+        logger.lifecycle(buildOutput)
+    }
+}
+
+def publishGitHub = tasks.register('publishGitHub') {
+    group = 'release'
+    description = 'Pushes the release commit and publishes the Forge JAR to GitHub'
+    dependsOn commitReleaseVersion, buildReleaseJars
+
+    doLast {
+        def artifact = releaseJar.get().asFile
+        if (!artifact.isFile()) {
+            throw new GradleException("Release JAR missing at ${artifact}")
+        }
+        def revision = runCommand(['git', 'rev-parse', 'HEAD'])
+        runCommand(['git', 'push', 'origin', 'HEAD:refs/heads/main'])
+        logger.lifecycle(runCommand(['gh', 'release', 'create', releaseVersion, artifact.absolutePath,
+            '--repo', githubRepository, '--target', revision, '--title', releaseVersion, '--generate-notes']))
+    }
+}
+
+def bumpVersion = tasks.register('bumpVersion') {
+    group = 'release'
+    description = 'Stamps the next patch version as a prerelease'
+    dependsOn publishGitHub
+
+    doLast {
+        stampVersion(nextVersion.get())
+    }
+}
+
+def commitVersionBump = tasks.register('commitVersionBump') {
+    group = 'release'
+    description = 'Commits and pushes the next prerelease version'
+    dependsOn bumpVersion
+
+    doLast {
+        runCommand(['git', 'commit', '--only', '-m', "Prepare for next version ${nextVersion.get()}".toString(), '--', 'gradle.properties'])
+        runCommand(['git', 'push', 'origin', 'HEAD:refs/heads/main'])
+    }
+}
+
+tasks.register('release') {
+    group = 'release'
+    description = 'Publishes a GitHub release for Forge and prepares the next prerelease'
+    dependsOn commitVersionBump
 }
